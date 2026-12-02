@@ -3,9 +3,10 @@ import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
-
+import Dashboard from './ui_components/dashboard'; 
 function App() {
-  return <h1>Smart Campus Parking</h1>; 
+  return <Dashboard />; 
 }
 
 export default App
+
