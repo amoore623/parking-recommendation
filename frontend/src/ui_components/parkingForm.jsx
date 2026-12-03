@@ -1,80 +1,126 @@
-// placeholder for the parking form data 
-const buildings = [
-    {id: "B1", name: "Lewis Science Center"}, 
-    {id: "B2", name: "Math and Computer Science Building"}, 
-    {id: "B3", name: "Student Center"}, 
-    {id: "B4", name: "Torreyson Library"}, 
-    {id: "B5", name: "Integrated Health Science building"}, 
-    {id: "B6", name: "Thompson Hall"},
-    {id: "B7", name: "Wingate"},
-    {id: "B8", name: "Donaghey Hall"},
-    {id: "B9", name: "Prince Center"},
-    {id: "B10", name: "Doyne Health Science Center"},
-    {id: "B11", name: "Old Main"},
-    {id: "B12", name: "McAlister Hall"},
-    {id: "B13", name: "Farris Hall"},
-    {id: "B14", name: "TREC"},
-    
-]; 
+import { useState } from "react";
+import { EMPTY_TRIP, validateTrip, buildRecommendationRequest } from "../utilities/validation";
+import { PERMIT_TYPES } from "../config/constants";
 
-const startingLocations = [
+// One labelled dropdown or input with its error message underneath.
+function Field({ id, label, error, children }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {children}
+      {error && (
+        <p id={`${id}-error`} className="field-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
-]; 
+// The trip form. It doesn't talk to the backend itself:
+// it validates, builds the request, and hands it to onSubmit.
+function ParkingForm({
+  buildings = [],
+  startingLocations = [],
+  optionsLoading = false,
+  optionsError = "",
+  submitting = false,
+  onSubmit,
+  onReset,
+}) {
+  const [form, setForm] = useState(EMPTY_TRIP);
+  const [errors, setErrors] = useState({});
 
-const permitTypes = [
-    {id: "P1", name: "Commuter"}, 
-    {id: "P2", name: "Resident"},
-    {id: "P3", name: "Faculty/Staff"}, 
-    {id: "P4", name: "Visitor"}, 
-];
+  function handleChange(e) {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: undefined }));
+  }
 
-function ParkingForm() { 
-    return( 
-        <form onSubmit={(e) => e.preventDefault()}>
-            <h2>Plan your parking</h2>
+  function handleSubmit(e) {
+    e.preventDefault();
+    const newErrors = validateTrip(form);
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) return;
+    onSubmit?.(buildRecommendationRequest(form));
+  }
 
-            <div> 
-                <label htmlFor="building">Destination building</label>
-                <select id="building"> 
-                <option value =" " > Choose a building</option> 
-                {buildings.map((b) => (
-                    <option key ={b.id} value={b.id}>{b.name} </option> 
-                ))} 
-                </select>
-            </div>
+  function handleReset() {
+    setForm(EMPTY_TRIP);
+    setErrors({});
+    onReset?.();
+  }
 
-            <div> 
-                <label htmlFor="start"> Starting point</label>
-                <select id="start">
-                <option value =" " > Choose a starting point</option>
-                {startingLocations.map((s) => (
-                    <option key ={s.id} value={s.id}>{s.name} </option> 
-                ))} 
-                </select>
-            </div>
+  // Props shared by every input: value, change handler and accessibility hooks.
+  const fieldProps = (name) => ({
+    id: name,
+    name,
+    value: form[name],
+    onChange: handleChange,
+    disabled: submitting,
+    "aria-invalid": errors[name] ? true : undefined,
+    "aria-describedby": errors[name] ? `${name}-error` : undefined,
+  });
 
-            <div> 
-                <label htmlFor ="classTime">Class start time</label>
-                <input id="classTime" type="datetime-local" />
-            
-            </div>
+  const placeholder = (text) => (optionsLoading ? "Loading…" : text);
 
-            <div> 
-                <label htmlFor="permit">Permit type</label>
-                <select id="permit">
-                <option value =" " > Choose a permit type</option>
-                {permitTypes.map((p) => (
-                    <option key ={p.id} value={p.id}>{p.name} </option> 
-                ))} 
-                </select>
-            </div>
+  return (
+    <form className="panel parking-form" onSubmit={handleSubmit} noValidate>
+      <h2>Plan your parking</h2>
 
-            <button type="submit">Submit</button>
-        </form>
+      {optionsError && (
+        <p className="alert alert-error" role="alert">
+          {optionsError}
+        </p>
+      )}
 
-                
-    ); 
+      <Field id="building_id" label="Destination building" error={errors.building_id}>
+        <select {...fieldProps("building_id")}>
+          <option value="">{placeholder("Choose a building")}</option>
+          {buildings.map((b) => (
+            <option key={b.building_id} value={b.building_id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </Field>
 
-}// parking form function bracket
+      <Field id="starting_location_id" label="Starting point" error={errors.starting_location_id}>
+        <select {...fieldProps("starting_location_id")}>
+          <option value="">{placeholder("Choose a starting point")}</option>
+          {startingLocations.map((s) => (
+            <option key={s.starting_location_id} value={s.starting_location_id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </Field>
 
-export default ParkingForm; 
+      <Field id="class_start_time" label="Class start time" error={errors.class_start_time}>
+        <input type="datetime-local" {...fieldProps("class_start_time")} />
+      </Field>
+
+      <Field id="permit_type" label="Permit type" error={errors.permit_type}>
+        <select {...fieldProps("permit_type")}>
+          <option value="">Choose a permit</option>
+          {PERMIT_TYPES.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div className="form-actions">
+        <button type="submit" className="btn btn-primary" disabled={submitting}>
+          {submitting ? "Finding parking…" : "Find parking"}
+        </button>
+        <button type="button" className="btn" onClick={handleReset} disabled={submitting}>
+          Reset
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default ParkingForm;
